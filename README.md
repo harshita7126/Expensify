@@ -1,143 +1,209 @@
 # Expensify - Personal Expense Manager
 
-Expensify is a full-stack personal finance tracker that helps users manage expenses, analyze spending patterns, and monitor category budgets through interactive dashboards and analytics.
+![React](https://img.shields.io/badge/React-19-blue)
+![Vite](https://img.shields.io/badge/Vite-8-purple)
+![Supabase](https://img.shields.io/badge/Supabase-Database_&_Auth-emerald)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind--CSS-v4-38bdf8)
+![Deployed Vercel](https://img.shields.io/badge/Deployed-Vercel-black)
 
-## Live Demo
+A full-stack personal finance management application that helps users track expenses, monitor budgets, analyze spending patterns, and visualize financial insights through interactive dashboards.
 
-[Visit Expensify](https://expensify-kappa.vercel.app)
+## Preview
 
-## Key Highlights
+![Dashboard Preview](./screenshots/dashboard.png)
 
-- Real-time expense tracking
-- Interactive analytics dashboards
-- Budget monitoring system
-- Secure authentication with Supabase
-- Fully responsive modern UI
-- Persistent dark mode support
+## 🚀 Live Links
 
-## Tech Stack
+* **Live Application:** [Visit Expensify](https://expensify-kappa.vercel.app)
+* **GitHub Repository:** [https://github.com/harshita7126/Expensify](https://github.com/harshita7126/Expensify)
 
-* React + Vite
-* JavaScript
-* Tailwind CSS
-* Framer Motion
-* Recharts
-* Supabase (Authentication + Database)
-* Zustand (State Management)
-* React Router
+---
 
-## Features
+## 🎯 Try It Yourself
 
-* **Dashboard**: Overview of balance, monthly spending, savings, and analytics charts.
-* **Expenses**: Add, search, filter, and manage transactions.
-* **Analytics**: Visual insights into expenses, income, and spending categories.
-* **Budgets**: Create category budgets and track spending progress.
-* **Authentication**: Secure login and signup using Supabase Auth.
-* **Responsive UI**: Optimized for desktop, tablet, and mobile devices.
-* **Dark Mode**: Toggle between light and dark themes.
-* **Toast Notifications**: Success and error feedback for important actions.
+1. **Create an account** or log in securely using the Supabase Auth panel.
+2. **Log your transactions** under the Expenses tab with custom categories.
+3. **Set spending limits** inside the Budgets dashboard to track real-time progress constraints.
+4. **Analyze spending patterns** through interactive charts and cash-flow insights.
 
-## Folder Structure
+---
 
-```bash
-.
-├── database/            # Supabase SQL schema and policies
-├── public/              # Static assets
-├── src/
-│   ├── components/      # Reusable UI components
-│   ├── lib/             # Utility functions and Supabase client
-│   ├── pages/           # Application pages
-│   ├── store/           # Zustand state management
-│   ├── App.jsx          # Main application routes
-│   └── main.jsx         # Application entry point
-├── .env.example
-├── package.json
-└── vite.config.js
+## ✨ Features
+
+* **Real-Time Expense Tracking:** Log, search, filter, and manage transaction types (income/expenses) instantly.
+* **Interactive Analytics Dashboards:** Rich data visualizations break down your overall balance, monthly spending trajectories, and savings metrics.
+* **Smart Budget Monitoring System:** Establish category-specific financial caps and visually track your spending limits via live progress tracking indicators.
+* **Secure User Authentication:** Implements robust user signups, logins, and session protections using Supabase Auth layers.
+* **Centralized State Management:** Optimized data flow architecture using clean, reactive stores managed via Zustand.
+* **Polished User Experience:** Features smooth layout transitions using Framer Motion and contextual state cues via native Toast notifications.
+* **Responsive Fluid UI:** Fully optimized layout structures built for seamless mobile, tablet, and desktop display variants with a native persistent Dark/Light mode toggle.
+
+---
+
+## 📸 Screenshots
+
+### Welcome Dashboard Overview
+
+![Dashboard](./screenshots/dashboard.png)
+
+### Transaction Management Panel
+
+![Expenses](./screenshots/expenses.png)
+
+### Category Financial Analytics
+
+![Analytics](./screenshots/analytics.png)
+
+### Budget Limit Allocation
+
+![Budgets](./screenshots/budgets.png)
+
+---
+
+## 💻 Tech Stack
+
+### Frontend & Core Utilities
+
+* **React.js** & **Vite** (Build Tool)
+* **JavaScript (ES6+)**
+* **Tailwind CSS** (Advanced modern interface layouts)
+* **Zustand** (Lightweight, centralized local state management)
+* **React Router DOM** & **Lucide React** (Navigation & iconography frameworks)
+* **Framer Motion** (Fluid layout animations)
+* **Recharts** (Interactive, performance-optimized data graph layers)
+
+### Backend, Database & Auth
+
+* **Supabase** (Relational Postgres hosting, row-level security policy sets, and Auth mechanisms)
+
+### Deployment
+
+* Vercel
+
+---
+
+## 🏗️ Architecture
+
+```plaintext
+Frontend (React + Zustand)
+        ↓
+Supabase Auth
+        ↓
+PostgreSQL Database
+        ↓
+Analytics & Budget Calculations
+        ↓
+Recharts Visualization Layer
 ```
 
-## Setup Instructions
+---
 
-1. Clone the repository:
+## ⚙️ How It Works
+
+1. **Secure Session Validation:** Supabase Auth verifies user states, mapping individual ledger accounts strictly to isolated relational unique IDs.
+2. **Client-Side Store Mapping:** Zustand instantiates centralized balance, ledger, and target parameters across runtime processes.
+3. **Database Ledger Mutations:** Adding or deleting transactions triggers seamless updates directly into the real-time Supabase SQL backing structure.
+4. **Budget Evaluation:** Local math processors intersect current expense aggregates against budget categories to calculate delta variances.
+5. **Dynamic Data Composing:** Recharts modules clean tracking inputs to display interactive cash-flow and saving diagrams natively on user feeds.
+
+---
+
+## 🛠️ Installation & Local Setup
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/harshita7126/Expensify.git
-```
-
-2. Navigate to the project folder:
-
-```bash
 cd Expensify
 ```
 
-3. Install dependencies:
+### 2. Install Project Dependencies
 
 ```bash
 npm install
 ```
 
-4. Configure environment variables:
+### 3. Configure Environment Variables
 
-Copy `.env.example` to `.env`
+Copy the existing template file to generate a local environment profile:
 
 ```bash
 cp .env.example .env
 ```
 
-Add your Supabase credentials inside `.env`:
+Open the freshly created `.env` file and insert your exact Supabase credentials:
 
 ```env
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+VITE_SUPABASE_URL=your_supabase_url_here
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
 ```
 
-5. Run the database schema from:
+### 4. Database Setup Instructions
 
-```bash
-database/schema.sql
-```
+1. Open your project dashboard container inside the Supabase SQL Editor.
+2. Open the file located locally at `database/schema.sql`.
+3. Copy the entire SQL script contents, paste them directly into your Supabase query window, and click **Run** to generate the required relational database schema and security configurations.
 
-inside your Supabase SQL Editor.
-
-6. Start the development server:
+### 5. Run the Development Server
 
 ```bash
 npm run dev
 ```
 
-## Deployment (Vercel)
+---
 
-1. Push the repository to GitHub.
-2. Import the repository into Vercel.
-3. Set the framework preset to `Vite`.
-4. Add environment variables:
+## 📂 Project Structure
 
-   * `VITE_SUPABASE_URL`
-   * `VITE_SUPABASE_ANON_KEY`
-5. Deploy the project.
+```plaintext
+Expensify
+│
+├── database/            # Supabase SQL schema definitions and row-level policies
+├── public/              # Static public browser assets
+├── src/
+│   ├── components/      # Reusable visual interface modules
+│   ├── lib/             # Core setups, utilities, and client initializations
+│   ├── pages/           # Base layout entry routes 
+│   ├── store/           # Zustand state tracking definitions
+│   ├── App.jsx          # Parent navigation layer routers
+│   └── main.jsx         # Application process entry mountpoint
+│
+├── .env.example
+├── package.json
+├── vite.config.js
+└── README.md
+```
 
-## Screenshots
+---
 
-### Dashboard
-<img width="1919" height="893" alt="image" src="https://github.com/user-attachments/assets/56ba8d01-d073-4864-94ba-92941c193955" />
+## 📊 Core Ledger Metrics
 
-### Expenses
-<img width="1915" height="896" alt="image" src="https://github.com/user-attachments/assets/de829bce-2120-4262-b9e7-6499795f5f35" />
+The ecosystem processes your personal financial parameters down into four specific matrices:
 
-### Analytics
-<img width="1919" height="894" alt="image" src="https://github.com/user-attachments/assets/9e66c5b5-0f5f-415b-bbde-30f299c8613e" />
+* **Liquidity Balance:** Dynamic tracking summarizing your total calculated revenue subtracted against category costs.
+* **Spending Trajectory Match:** Live comparative graphs plotting your historical monthly expenditures against cash inflows.
+* **Budget Proximity Ratios:** Interactive processing layers warning users as aggregate category parameters approach limit scopes.
+* **Category Density:** Data mapping to visually highlight where your largest cost points occur.
 
-### Budgets
-<img width="1919" height="896" alt="image" src="https://github.com/user-attachments/assets/ec786341-9f9e-4cf0-b826-6c9fc1361ca4" />
+---
 
+## 🔮 Future Roadmap
 
-## Future Improvements
+* Dynamic cross-format parsing models to export transactional statements into CSV/PDF sheets.
+* Automated recurring expense scheduling and monthly balance cycles.
+* Real-time text or email alerts as spending parameters exceed 90% budget caps.
+* Multi-currency validation systems with automated conversion updates.
 
-* Export expense reports
-* Recurring transactions
-* Email notifications
-* Advanced analytics filters
-* Multi-currency support
+---
 
-## License
+## 👥 Author
 
-MIT License
+**Harshita Labba** - Computer Science & Engineering Student
+
+* GitHub: [https://github.com/harshita7126](https://github.com/harshita7126)
+* LinkedIn: [https://linkedin.com/in/harshita-l-124904330](https://linkedin.com/in/harshita-l-124904330)
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License.
