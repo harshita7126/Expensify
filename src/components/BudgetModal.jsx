@@ -4,8 +4,8 @@ import { X } from 'lucide-react';
 
 import { supabase } from '../lib/supabase';
 import { useNotificationStore } from '../store/useNotificationStore';
-
-const categories = ['Food', 'Travel', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Investment', 'Other'];
+import { EXPENSE_CATEGORIES } from '../lib/constants';
+import { getLocalMonthKey } from '../lib/calculations';
 
 const monthsList = [
   { value: '01', label: 'January' },
@@ -28,8 +28,8 @@ const yearsList = Array.from({ length: 5 }, (_, i) => (currentYear - 2 + i).toSt
 export default function BudgetModal({ isOpen, onClose, budgetToEdit, existingBudgets = [] }) {
   const [category, setCategory] = useState('Food');
   const [amount, setAmount] = useState('');
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(5, 7));
-  const [selectedYear, setSelectedYear] = useState(new Date().toISOString().slice(0, 4));
+  const [selectedMonth, setSelectedMonth] = useState(() => getLocalMonthKey().slice(5, 7));
+  const [selectedYear, setSelectedYear] = useState(() => getLocalMonthKey().slice(0, 4));
 
   const [prevBudgetToEditId, setPrevBudgetToEditId] = useState(null);
   const [prevIsOpen, setPrevIsOpen] = useState(false);
@@ -44,14 +44,14 @@ export default function BudgetModal({ isOpen, onClose, budgetToEdit, existingBud
       setCategory(budgetToEdit.category);
       setAmount(budgetToEdit.amount.toString());
       const [yr, mo] = budgetToEdit.month.split('-');
-      setSelectedYear(yr || new Date().toISOString().slice(0, 4));
-      setSelectedMonth(mo || new Date().toISOString().slice(5, 7));
+      setSelectedYear(yr || getLocalMonthKey().slice(0, 4));
+      setSelectedMonth(mo || getLocalMonthKey().slice(5, 7));
     } else {
       // Reset
       setCategory('Food');
       setAmount('');
-      setSelectedYear(new Date().toISOString().slice(0, 4));
-      setSelectedMonth(new Date().toISOString().slice(5, 7));
+      setSelectedYear(getLocalMonthKey().slice(0, 4));
+      setSelectedMonth(getLocalMonthKey().slice(5, 7));
     }
   }
 
@@ -168,7 +168,7 @@ export default function BudgetModal({ isOpen, onClose, budgetToEdit, existingBud
                   aria-label="Category"
                   className="w-full bg-background border border-border rounded-xl px-4 py-2 focus:ring-2 focus:ring-primary/50 outline-none cursor-pointer disabled:opacity-50"
                 >
-                  {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                  {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
 

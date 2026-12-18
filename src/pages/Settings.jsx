@@ -1,43 +1,85 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useThemeStore } from '../store/useThemeStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useNotificationStore } from '../store/useNotificationStore';
 import { supabase } from '../lib/supabase';
-import { Sparkles, User, ShieldAlert, Sliders, LogOut } from 'lucide-react';
+import {
+  getLocalMonthKey,
+  formatMonthLabel,
+  getAvailableAmount,
+} from '../lib/calculations';
+import { formatINR } from '../lib/utils';
+import MonthSetupModal from '../components/MonthSetupModal';
+import {
+  Sparkles,
+  User,
+  Wallet,
+  Sliders,
+  LogOut,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  KeyRound,
+} from 'lucide-react';
 
 export default function Settings() {
   const { theme, toggleTheme } = useThemeStore();
   const { user } = useAuthStore();
   const { addToast } = useNotificationStore();
-  
-  const [incomeInput, setIncomeInput] = useState('70000');
-  const [isSaved, setIsSaved] = useState(false);
+
+  const currentMonthKey = getLocalMonthKey();
+
+  // Monthly allocation state (backed by Supabase monthly_allocations)
+  const [allocations, setAllocations] = useState([]);
+  const [isMonthModalOpen, setIsMonthModalOpen] = useState(false);
+
+  // Profile state
   const [nameInput, setNameInput] = useState(user?.user_metadata?.full_name || '');
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
-
-  // Keep track of the prev user ID to sync details during render
   const [prevUserId, setPrevUserId] = useState(null);
+
+  // Password update state (Supabase Auth reauthentication-aware flow)
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [reauthNonce, setReauthNonce] = useState('');
+  const [needsReauth, setNeedsReauth] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [passwordStatus, setPasswordStatus] = useState({ type: '', message: '' });
 
   if (user && user.id !== prevUserId) {
     setPrevUserId(user.id);
     if (user.user_metadata?.full_name) {
       setNameInput(user.user_metadata.full_name);
     }
-    const saved = localStorage.getItem(`monthlyIncome_${user.id}`) || localStorage.getItem('monthlyIncome') || '70000';
-    setIncomeInput(saved);
   }
 
-  const handleSaveFinance = () => {
-    const val = parseFloat(incomeInput);
-    if (!isNaN(val) && user) {
-      localStorage.setItem(`monthlyIncome_${user.id}`, val.toString());
-      localStorage.setItem('monthlyIncome', val.toString());
-      setIsSaved(true);
-      addToast('Income updated successfully!', 'success');
-      setTimeout(() => setIsSaved(false), 3000);
+  const fetchAllocations = useCallback(async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from('monthly_allocations')
+        .select('*')
+        .eq('user_id', user.id);
+
+      if (!error && data) {
+        setAllocations(data);
+      }
+    } catch (err) {
+      console.error('Error fetching allocations:', err);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (user) {
+      Promise.resolve().then(() => fetchAllocations());
+    }
+  }, [user, fetchAllocations]);
+
+  const currentAllocation = allocations.find((a) => a.month === currentMonthKey) || null;
+  const availableAmount = getAvailableAmount(currentAllocation);
 
   const handleSaveProfile = async () => {
     if (!nameInput.trim()) {
@@ -49,7 +91,7 @@ export default function Settings() {
     try {
       const { error } = await supabase.auth.updateUser({
         data: {
-          full_name: nameInput,
+          full_name: nameInput.trim(),
         },
       });
 
@@ -66,14 +108,128 @@ export default function Settings() {
     }
   };
 
+  const handleRequestReauth = async () => {
+    setPasswordStatus({ type: '', message: '' });
+    setIsUpdatingPassword(true);
+    try {
+      const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
+      if (sessionErr || !sessionData?.session) {
+        const msg = 'Your session has expired. Please sign in again to change your password.';
+        setPasswordStatus({ type: 'error', message: msg });
+        addToast(msg, 'error');
+        return;
+      }
+
+      const { error } = await supabase.auth.reauthenticate();
+      if (error) {
+        setPasswordStatus({ type: 'error', message: error.message });
+        addToast(error.message, 'error');
+      } else {
+        setNeedsReauth(true);
+        const msg = 'A verification code has been sent to your email. Enter it below to confirm your password change.';
+        setPasswordStatus({ type: 'info', message: msg });
+        addToast('Verification code sent to your email.', 'info');
+      }
+    } catch (err) {
+      console.error('Reauthentication error:', err);
+      setPasswordStatus({ type: 'error', message: 'Failed to request verification code.' });
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordStatus({ type: '', message: '' });
+
+    if (newPassword.length < 8) {
+      setPasswordStatus({ type: 'error', message: 'New password must be at least 8 characters long.' });
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordStatus({ type: 'error', message: 'New password and confirmation do not match.' });
+      return;
+    }
+
+    if (needsReauth && !reauthNonce.trim()) {
+      setPasswordStatus({ type: 'error', message: 'Please enter the verification code sent to your email.' });
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
+      if (sessionErr || !sessionData?.session) {
+        const msg = 'Your session is no longer active. Please sign in again.';
+        setPasswordStatus({ type: 'error', message: msg });
+        addToast(msg, 'error');
+        return;
+      }
+
+      const payload = needsReauth
+        ? { password: newPassword, nonce: reauthNonce.trim() }
+        : { password: newPassword };
+
+      const { error } = await supabase.auth.updateUser(payload);
+
+      if (error) {
+        const lowerMsg = (error.message || '').toLowerCase();
+        const requiresReauth =
+          error.code === 'reauthentication_needed' ||
+          lowerMsg.includes('reauthentication') ||
+          lowerMsg.includes('nonce');
+
+        if (requiresReauth && !needsReauth) {
+          const { error: reauthErr } = await supabase.auth.reauthenticate();
+          if (reauthErr) {
+            setPasswordStatus({ type: 'error', message: reauthErr.message });
+            addToast(reauthErr.message, 'error');
+          } else {
+            setNeedsReauth(true);
+            const msg = 'For your security, Supabase requires email verification. Enter the code sent to your email and submit again.';
+            setPasswordStatus({ type: 'info', message: msg });
+            addToast('Verification code sent to your email.', 'info');
+          }
+          return;
+        }
+
+        setPasswordStatus({ type: 'error', message: error.message });
+        addToast(error.message, 'error');
+        return;
+      }
+
+      setNewPassword('');
+      setConfirmPassword('');
+      setReauthNonce('');
+      setNeedsReauth(false);
+      setPasswordStatus({ type: 'success', message: 'Password updated successfully!' });
+      addToast('Password updated successfully!', 'success');
+    } catch (err) {
+      console.error('Password update error:', err);
+      setPasswordStatus({ type: 'error', message: 'An unexpected error occurred while updating password.' });
+      addToast('Failed to update password.', 'error');
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
   return (
-    <div className="space-y-5 max-w-4xl mx-auto">
-      
+    <div className="space-y-5 max-w-4xl mx-auto pb-8">
+      <MonthSetupModal
+        isOpen={isMonthModalOpen}
+        onClose={() => setIsMonthModalOpen(false)}
+        targetMonth={currentMonthKey}
+        currentAllocation={currentAllocation}
+        allAllocations={allocations}
+        onSaved={() => fetchAllocations()}
+      />
+
       {/* Title Header */}
       <div className="pb-1.5 border-b border-border/25">
         <div className="flex items-center gap-2 mb-1">
-          <Sparkles className="w-5 h-5 text-primary animate-pulse" />
-          <motion.h1 
+          <Sparkles className="w-5 h-5 text-primary" />
+          <motion.h1
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             className="text-3xl font-extrabold tracking-tight text-gradient"
@@ -81,155 +237,256 @@ export default function Settings() {
             Settings
           </motion.h1>
         </div>
-        <motion.p 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.1 }}
-          className="text-muted-foreground font-semibold text-xs md:text-sm"
-        >
-          Customize your preferences, appearance, and financial profiles.
-        </motion.p>
+        <p className="text-muted-foreground font-semibold text-xs md:text-sm">
+          Customize your preferences, monthly allocation, and account security.
+        </p>
       </div>
 
       {/* Grid of Sections */}
       <div className="space-y-4.5 mt-3">
-        
         {/* Appearance Settings */}
-        <motion.div 
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.4 }}
-          className="glass-card rounded-2xl p-5 md:p-6"
-        >
+        <div className="glass-card rounded-2xl p-5 md:p-6">
           <div className="flex items-center gap-2.5 mb-3.5 border-b border-border/20 pb-2.5">
             <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
               <Sliders className="w-3.5 h-3.5" />
             </div>
             <h3 className="text-base font-bold text-foreground">Appearance Preference</h3>
           </div>
-          
+
           <div className="flex items-center justify-between py-1">
             <div>
               <h4 className="font-extrabold text-xs text-foreground">Dark mode theme</h4>
-              <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">Toggle between gorgeous dark mode and crisp light theme.</p>
+              <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
+                Toggle between dark mode and crisp light theme.
+              </p>
             </div>
-            <button 
+            <button
               onClick={toggleTheme}
               aria-label="Toggle dark mode"
-              className={`w-12 h-6 flex items-center rounded-full p-0.5 transition-all duration-300 shadow-inner cursor-pointer ${theme === 'dark' ? 'bg-primary' : 'bg-muted-foreground/35'}`}
+              className={`w-12 h-6 flex items-center rounded-full p-0.5 transition-all duration-300 shadow-inner cursor-pointer ${
+                theme === 'dark' ? 'bg-primary' : 'bg-muted-foreground/35'
+              }`}
             >
-              <motion.div 
+              <motion.div
                 layout
                 className="w-5 h-5 bg-white rounded-full shadow-md border border-border/10"
                 initial={false}
                 animate={{ x: theme === 'dark' ? 24 : 0 }}
-                transition={{ type: "spring", stiffness: 450, damping: 30 }}
+                transition={{ type: 'spring', stiffness: 450, damping: 30 }}
               />
             </button>
           </div>
-        </motion.div>
+        </div>
 
-        {/* Finance Preferences Settings */}
-        <motion.div 
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.4 }}
-          className="glass-card rounded-2xl p-5 md:p-6"
-        >
+        {/* Monthly Allocation & Spending Limit */}
+        <div className="glass-card rounded-2xl p-5 md:p-6">
           <div className="flex items-center gap-2.5 mb-3.5 border-b border-border/20 pb-2.5">
             <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
-              <ShieldAlert className="w-3.5 h-3.5" />
+              <Wallet className="w-3.5 h-3.5" />
             </div>
-            <h3 className="text-base font-bold text-foreground">Finance Parameters</h3>
+            <h3 className="text-base font-bold text-foreground">
+              Monthly Allocation ({formatMonthLabel(currentMonthKey)})
+            </h3>
           </div>
-          
-          <div className="space-y-3">
-            <div className="grid gap-1.5">
-              <label htmlFor="monthly-income" className="text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider">Monthly Income (₹)</label>
-              <p className="text-[11px] text-muted-foreground/70 font-semibold mb-1">Adjust your base budget calculation denominator.</p>
-              <input 
-                id="monthly-income" 
-                type="number" 
-                value={incomeInput}
-                onChange={(e) => setIncomeInput(e.target.value)}
-                className="bg-background border border-border/80 rounded-xl px-4 py-2 w-full max-w-md focus:outline-none focus:ring-2 focus:ring-primary/45 transition-all text-foreground font-semibold text-xs placeholder:text-muted-foreground/70" 
-              />
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="grid grid-cols-2 gap-4 text-xs">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Available Amount</p>
+                <p className="text-base font-extrabold text-foreground mt-0.5">
+                  {currentAllocation ? formatINR(availableAmount) : 'Not Set'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Overall Spending Limit</p>
+                <p className="text-base font-extrabold text-foreground mt-0.5">
+                  {currentAllocation?.overall_limit !== null && currentAllocation?.overall_limit !== undefined
+                    ? formatINR(currentAllocation.overall_limit)
+                    : 'Not Set'}
+                </p>
+              </div>
             </div>
-            
-            <div className="flex items-center gap-4 mt-2.5">
-              <motion.button 
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleSaveFinance}
-                className="bg-primary text-primary-foreground px-5 py-2 rounded-xl font-bold text-xs shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all cursor-pointer"
-              >
-                Save Income Settings
-              </motion.button>
-              {isSaved && <span className="text-success text-xs font-bold animate-pulse">Configuration updated successfully!</span>}
-            </div>
-          </div>
-        </motion.div>
-        
-        {/* Account Profile Settings */}
-        <motion.div 
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.4 }}
-          className="glass-card rounded-2xl p-5 md:p-6"
-        >
-          <div className="flex items-center gap-2.5 mb-3.5 border-b border-border/20 pb-2.5">
-            <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
-              <User className="w-3.5 h-3.5" />
-            </div>
-            <h3 className="text-base font-bold text-foreground">Account Profile Details</h3>
-          </div>
-          
-          <div className="space-y-3">
-            <div className="grid gap-1.5">
-              <label htmlFor="display-name" className="text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider">Display Name</label>
-              <input 
-                id="display-name" 
-                type="text" 
-                value={nameInput} 
-                onChange={(e) => setNameInput(e.target.value)}
-                className="bg-background border border-border/80 rounded-xl px-4 py-2 w-full max-w-md focus:outline-none focus:ring-2 focus:ring-primary/45 transition-all text-foreground font-semibold text-xs placeholder:text-muted-foreground/70" 
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <label htmlFor="email-address" className="text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider">Email Address</label>
-              <input 
-                id="email-address" 
-                type="email" 
-                value={user?.email || ''} 
-                disabled 
-                className="bg-muted/30 border border-border/50 rounded-xl px-4 py-2 w-full max-w-md opacity-60 cursor-not-allowed text-muted-foreground font-semibold text-xs" 
-              />
-            </div>
-            <motion.button 
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleSaveProfile}
-              disabled={isUpdatingProfile}
-              className="bg-muted text-foreground border border-border/40 hover:bg-muted/80 px-5 py-2 rounded-xl font-bold text-xs cursor-pointer shadow-sm w-fit mt-1 disabled:opacity-50"
+
+            <button
+              onClick={() => setIsMonthModalOpen(true)}
+              className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl font-bold text-xs shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer self-start sm:self-auto"
             >
-              {isUpdatingProfile ? 'Saving...' : 'Save Profile Details'}
-            </motion.button>
+              {currentAllocation ? 'Adjust Amount / Limit' : 'Set Up Current Month'}
+            </button>
           </div>
-        </motion.div>
+        </div>
 
-        {/* Mobile User Badge Section (visible only on mobile) */}
-        <div className="md:hidden mt-6 pt-5 border-t border-border/20">
-          <span className="block text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider mb-3">Session Profile</span>
-          <div className="flex items-center justify-between gap-3 bg-muted/20 hover:bg-muted/40 border border-border/40 hover:border-border/70 p-3 rounded-2xl transition-all duration-300 shadow-sm group">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="relative flex-shrink-0">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-400 via-indigo-400 to-pink-500 shadow-md group-hover:scale-105 transition-transform duration-300 flex items-center justify-center text-white font-black text-lg select-none">
-                  {(user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User').charAt(0).toUpperCase()}
+        {/* Account Profile & Change Password */}
+        <div className="glass-card rounded-2xl p-5 md:p-6 space-y-6">
+          <div>
+            <div className="flex items-center gap-2.5 mb-3.5 border-b border-border/20 pb-2.5">
+              <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
+                <User className="w-3.5 h-3.5" />
+              </div>
+              <h3 className="text-base font-bold text-foreground">Account Profile Details</h3>
+            </div>
+
+            <div className="space-y-3">
+              <div className="grid gap-1.5">
+                <label htmlFor="display-name" className="text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider">
+                  Display Name
+                </label>
+                <input
+                  id="display-name"
+                  type="text"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  className="bg-background border border-border/80 rounded-xl px-4 py-2 w-full max-w-md focus:outline-none focus:ring-2 focus:ring-primary/45 transition-all text-foreground font-semibold text-xs"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label htmlFor="email-address" className="text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider">
+                  Email Address
+                </label>
+                <input
+                  id="email-address"
+                  type="email"
+                  value={user?.email || ''}
+                  disabled
+                  className="bg-muted/30 border border-border/50 rounded-xl px-4 py-2 w-full max-w-md opacity-60 cursor-not-allowed text-muted-foreground font-semibold text-xs"
+                />
+              </div>
+              <button
+                onClick={handleSaveProfile}
+                disabled={isUpdatingProfile}
+                className="bg-muted text-foreground border border-border/40 hover:bg-muted/80 px-5 py-2 rounded-xl font-bold text-xs cursor-pointer shadow-sm w-fit mt-1 disabled:opacity-50"
+              >
+                {isUpdatingProfile ? 'Saving...' : 'Save Profile Details'}
+              </button>
+            </div>
+          </div>
+
+          {/* Change Password Section below Email Address */}
+          <div className="pt-5 border-t border-border/20">
+            <div className="flex items-center justify-between gap-2 mb-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-primary/10 rounded-lg text-primary">
+                  <Lock className="w-3.5 h-3.5" />
                 </div>
-                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-success border-2 border-card rounded-full" />
+                <div>
+                  <h4 className="text-sm font-bold text-foreground">Change Password</h4>
+                  <p className="text-[11px] text-muted-foreground font-medium">
+                    Update your account password securely via Supabase Auth.
+                  </p>
+                </div>
+              </div>
+
+              {!needsReauth && (
+                <button
+                  type="button"
+                  onClick={handleRequestReauth}
+                  disabled={isUpdatingPassword}
+                  className="text-[11px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Verify via Email Code
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleChangePassword} className="space-y-3 max-w-md">
+              <div className="grid gap-1.5">
+                <label htmlFor="new-password" className="text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider">
+                  New Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="new-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    minLength={8}
+                    required
+                    placeholder="Minimum 8 characters"
+                    className="bg-background border border-border/80 rounded-xl pl-4 pr-10 py-2 w-full focus:outline-none focus:ring-2 focus:ring-primary/45 transition-all text-foreground font-semibold text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label="Toggle new password visibility"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
+                  >
+                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-1.5">
+                <label htmlFor="confirm-password" className="text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider">
+                  Confirm New Password
+                </label>
+                <input
+                  id="confirm-password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  minLength={8}
+                  required
+                  placeholder="Re-enter new password"
+                  className="bg-background border border-border/80 rounded-xl px-4 py-2 w-full focus:outline-none focus:ring-2 focus:ring-primary/45 transition-all text-foreground font-semibold text-xs"
+                />
+              </div>
+
+              {needsReauth && (
+                <div className="grid gap-1.5">
+                  <label htmlFor="reauth-nonce" className="text-[10px] font-bold text-primary uppercase tracking-wider">
+                    Email Verification Code
+                  </label>
+                  <input
+                    id="reauth-nonce"
+                    type="text"
+                    value={reauthNonce}
+                    onChange={(e) => setReauthNonce(e.target.value)}
+                    required
+                    placeholder="Enter code from your email"
+                    className="bg-background border border-primary/50 rounded-xl px-4 py-2 w-full focus:outline-none focus:ring-2 focus:ring-primary/45 transition-all text-foreground font-semibold text-xs"
+                  />
+                </div>
+              )}
+
+              {passwordStatus.message && (
+                <p
+                  className={`text-xs font-bold ${
+                    passwordStatus.type === 'error'
+                      ? 'text-danger'
+                      : passwordStatus.type === 'success'
+                        ? 'text-emerald-500'
+                        : 'text-primary'
+                  }`}
+                >
+                  {passwordStatus.message}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isUpdatingPassword}
+                className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl font-bold text-xs shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {isUpdatingPassword ? 'Updating Password...' : 'Update Password'}
+              </button>
+            </form>
+          </div>
+        </div>
+
+        {/* Mobile User Badge Section */}
+        <div className="md:hidden mt-6 pt-5 border-t border-border/20">
+          <span className="block text-[10px] font-bold text-muted-foreground/90 uppercase tracking-wider mb-3">
+            Session Profile
+          </span>
+          <div className="flex items-center justify-between gap-3 bg-muted/20 border border-border/40 p-3 rounded-2xl">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-400 via-indigo-400 to-pink-500 flex items-center justify-center text-white font-black text-lg select-none shrink-0">
+                {(user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                <p className="text-xs font-bold text-foreground truncate">
                   {user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User'}
                 </p>
                 <p className="text-[10px] text-muted-foreground font-medium truncate">{user?.email || ''}</p>
@@ -245,7 +502,7 @@ export default function Settings() {
                 }
               }}
               title="Sign Out"
-              className="p-2.5 hover:bg-danger/10 text-muted-foreground hover:text-danger rounded-xl border border-transparent hover:border-danger/20 transition-all cursor-pointer flex-shrink-0"
+              className="p-2.5 hover:bg-danger/10 text-muted-foreground hover:text-danger rounded-xl transition-all cursor-pointer shrink-0"
             >
               <LogOut className="w-4.5 h-4.5" />
             </button>

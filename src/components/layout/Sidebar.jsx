@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Receipt, PieChart, Wallet, Settings, LogOut, X } from 'lucide-react';
+import { LayoutDashboard, Receipt, PieChart, Wallet, FileSpreadsheet, Settings, LogOut, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { motion } from 'framer-motion';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -10,6 +10,7 @@ const navItems = [
   { name: 'Expenses', href: '/expenses', icon: Receipt },
   { name: 'Analytics', href: '/analytics', icon: PieChart },
   { name: 'Budgets', href: '/budgets', icon: Wallet },
+  { name: 'Reports', href: '/reports', icon: FileSpreadsheet },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 

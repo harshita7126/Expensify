@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import Expenses from './pages/Expenses';
 import Analytics from './pages/Analytics';
 import Budgets from './pages/Budgets';
+import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
 
@@ -39,6 +40,7 @@ function App() {
         <Route path="/expenses" element={<AppLayout><Expenses /></AppLayout>} />
         <Route path="/analytics" element={<AppLayout><Analytics /></AppLayout>} />
         <Route path="/budgets" element={<AppLayout><Budgets /></AppLayout>} />
+        <Route path="/reports" element={<AppLayout><Reports /></AppLayout>} />
         <Route path="/settings" element={<AppLayout><Settings /></AppLayout>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

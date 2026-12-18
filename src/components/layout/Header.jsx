@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { formatINR } from '../../lib/utils';
+import { parseLocalDate } from '../../lib/calculations';
 
 export default function Header({ onMenuClick }) {
   const { theme, toggleTheme } = useThemeStore();
@@ -165,7 +166,7 @@ export default function Header({ onMenuClick }) {
                                 {expense.category}
                               </span>
                               <span>•</span>
-                              <span className="text-muted-foreground/90 font-semibold">{format(new Date(expense.date), 'MMM dd, yyyy')}</span>
+                              <span className="text-muted-foreground/90 font-semibold">{format(parseLocalDate(expense.date), 'MMM dd, yyyy')}</span>
                               <span>•</span>
                               <span className="italic text-[10px] text-muted-foreground/70 font-medium">{expense.payment_method}</span>
                             </p>

@@ -3,14 +3,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, CreditCard, Tag, FileText, Sparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useNotificationStore } from '../store/useNotificationStore';
-
-const categories = ['Food', 'Travel', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Investment', 'Other'];
+import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from '../lib/constants';
+import { getLocalDateString } from '../lib/calculations';
 
 export default function ExpenseModal({ isOpen, onClose, expenseToEdit }) {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Food');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => getLocalDateString());
   const [paymentMethod, setPaymentMethod] = useState('UPI');
 
   const [prevExpenseId, setPrevExpenseId] = useState(null);
@@ -32,7 +32,7 @@ export default function ExpenseModal({ isOpen, onClose, expenseToEdit }) {
       setTitle('');
       setAmount('');
       setCategory('Food');
-      setDate(new Date().toISOString().split('T')[0]);
+      setDate(getLocalDateString());
       setPaymentMethod('UPI');
     }
   }
@@ -217,7 +217,7 @@ export default function ExpenseModal({ isOpen, onClose, expenseToEdit }) {
                     aria-label="Category"
                     className="w-full bg-background border border-border/80 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/45 outline-none cursor-pointer text-foreground"
                   >
-                    {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                    {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <div>
@@ -232,11 +232,7 @@ export default function ExpenseModal({ isOpen, onClose, expenseToEdit }) {
                     aria-label="Payment Method"
                     className="w-full bg-background border border-border/80 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/45 outline-none cursor-pointer text-foreground"
                   >
-                    <option value="UPI">UPI</option>
-                    <option value="Credit Card">Credit Card</option>
-                    <option value="Debit Card">Debit Card</option>
-                    <option value="Net Banking">Net Banking</option>
-                    <option value="Cash">Cash</option>
+                    {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </div>
               </div>

@@ -9,19 +9,8 @@ import EmptyState from '../components/EmptyState';
 import { supabase } from '../lib/supabase';
 import { useNotificationStore } from '../store/useNotificationStore';
 import { useAuthStore } from '../store/useAuthStore';
-
-const categories = ['Food', 'Travel', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Investment', 'Other'];
-
-const badgeStyles = {
-  Food: 'bg-blue-500/10 text-blue-500 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400',
-  Shopping: 'bg-rose-500/10 text-rose-500 border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-400',
-  Entertainment: 'bg-purple-500/10 text-purple-500 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400',
-  Travel: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20 dark:bg-emerald-500/20 dark:text-emerald-400',
-  Bills: 'bg-amber-500/10 text-amber-500 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400',
-  Health: 'bg-teal-500/10 text-teal-500 border-teal-500/20 dark:bg-teal-500/20 dark:text-teal-400',
-  Investment: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20 dark:bg-cyan-500/20 dark:text-cyan-400',
-  Other: 'bg-slate-500/10 text-slate-500 border-slate-500/20 dark:bg-slate-500/20 dark:text-slate-400',
-};
+import { EXPENSE_CATEGORIES, PAYMENT_METHODS, CATEGORY_BADGE_STYLES } from '../lib/constants';
+import { parseLocalDate } from '../lib/calculations';
 
 export default function Expenses() {
   const { user } = useAuthStore();
@@ -280,7 +269,7 @@ export default function Expenses() {
                             >
                               All Categories
                             </button>
-                            {categories.map(c => (
+                            {EXPENSE_CATEGORIES.map(c => (
                               <button
                                 type="button"
                                 key={c}
@@ -329,7 +318,7 @@ export default function Expenses() {
                             className="absolute left-0 right-0 mt-2 opaque-card rounded-2xl shadow-xl overflow-hidden z-30 p-1.5 max-h-60 overflow-y-auto custom-scrollbar"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {['All', 'UPI', 'Credit Card', 'Debit Card', 'Net Banking', 'Cash'].map(m => (
+                            {['All', ...PAYMENT_METHODS].map(m => (
                               <button
                                 type="button"
                                 key={m}
@@ -405,7 +394,7 @@ export default function Expenses() {
                     <td className="px-6 py-4.5">
                       <span className={cn(
                         "px-3 py-1.5 rounded-lg text-[10px] font-extrabold border shadow-sm transition-all",
-                        badgeStyles[expense.category] || 'bg-muted border-border/20 text-muted-foreground'
+                        CATEGORY_BADGE_STYLES[expense.category] || 'bg-muted border-border/20 text-muted-foreground'
                       )}>
                         {expense.category}
                       </span>
@@ -413,7 +402,7 @@ export default function Expenses() {
                     <td className="px-6 py-4.5 text-muted-foreground/85 font-semibold text-xs">
                       <span className="flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 opacity-60" />
-                        {format(new Date(expense.date), 'MMM dd, yyyy')}
+                        {format(parseLocalDate(expense.date), 'MMM dd, yyyy')}
                       </span>
                     </td>
                     <td className="px-6 py-4.5 text-muted-foreground/85 font-semibold text-xs">
